@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { RequestInfo } from "@/lib/shared/types";
 import { formatDuration, youtubeUrl } from "@/lib/shared/youtube";
 import { cn } from "@/lib/client/cn";
@@ -46,6 +46,12 @@ export function RequestCard({
   className,
 }: Props) {
   const kind = requestKind(request, publicView);
+  // A middle click opens the link in a new tab but fires auxclick, not click.
+  const onMiddleClick = onTitleClick
+    ? (event: MouseEvent) => {
+        if (event.button === 1) onTitleClick();
+      }
+    : undefined;
   const video = request.Video;
 
   return (
@@ -63,6 +69,7 @@ export function RequestCard({
         target="_blank"
         rel="noreferrer"
         onClick={onTitleClick}
+        onAuxClick={onMiddleClick}
         className="relative block w-24 shrink-0 self-center overflow-hidden rounded-lg sm:w-36"
         tabIndex={-1}
       >
@@ -84,6 +91,7 @@ export function RequestCard({
           target="_blank"
           rel="noreferrer"
           onClick={onTitleClick}
+        onAuxClick={onMiddleClick}
           title={video.title}
           className="line-clamp-2 font-semibold text-white hover:underline sm:line-clamp-1 sm:text-lg"
         >
