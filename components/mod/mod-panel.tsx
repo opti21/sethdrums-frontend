@@ -310,7 +310,7 @@ export function ModPanel({ view }: { view: "mod" | "seth" }) {
           <ListStatus
             lockedBy={lockedBy}
             me={me}
-            notChecked={view === "mod" ? notChecked : 0}
+            notChecked={notChecked}
             onJump={() => {
               const first = queue.order.find((r) => (r.Video.PG_Status?.status ?? "NOT_CHECKED") === "NOT_CHECKED");
               const row = first && document.getElementById(`request-${first.id}`);
@@ -490,7 +490,8 @@ function ListStatus({
       </div>
     );
   }
-  return <div className="sticky top-[4.5rem] z-20 mb-3">{content}</div>;
+  // Solid backing so the list scrolling underneath never shows through.
+  return <div className="sticky top-[4.5rem] z-20 mb-3 rounded-xl bg-ink-950">{content}</div>;
 }
 
 /** The server's placement rule (lib/shared/queue-order.ts) applied to the rows on screen. */
