@@ -120,6 +120,22 @@ export function ModPanel({ view }: { view: "mod" | "seth" }) {
     }
   }
 
+  /** Clears now playing right away, then saves it. A failed save puts it back. */
+  async function markPlayed() {
+    if (!queue) return;
+    const previous = queue;
+    markLocalChange();
+    setQueue({ ...previous, now_playing: null });
+    try {
+      await whileSaving(() => api("/api/mod/queue/now-playing", { method: "DELETE" }));
+    } catch (err) {
+      markLocalChange();
+      setQueue(previous);
+      void refresh();
+      toast.error(err instanceof Error ? err.message : "Couldn't mark it played");
+    }
+  }
+
   /** Puts the now playing song back in the list right away, using the server's placement rule. */
   async function returnToList(request: RequestInfo) {
     if (!queue) return;
@@ -227,10 +243,7 @@ export function ModPanel({ view }: { view: "mod" | "seth" }) {
                     <Button
                       size="sm"
                       variant="primary"
-                      loading={busy === "played"}
-                      onClick={() =>
-                        void run("played", () => api("/api/mod/queue/now-playing", { method: "DELETE" }), "Marked played")
-                      }
+                      onClick={() => void markPlayed()}
                     >
                       <SkipForward className="size-4" /> Played
                     </Button>
@@ -297,7 +310,7 @@ export function ModPanel({ view }: { view: "mod" | "seth" }) {
           <ListStatus
             lockedBy={lockedBy}
             me={me}
-            notChecked={view === "mod" ? notChecked : 0}
+            notChecked={notChecked}
             onJump={() => {
               const first = queue.order.find((r) => (r.Video.PG_Status?.status ?? "NOT_CHECKED") === "NOT_CHECKED");
               const row = first && document.getElementById(`request-${first.id}`);
@@ -477,7 +490,8 @@ function ListStatus({
       </div>
     );
   }
-  return <div className="sticky top-[4.5rem] z-20 mb-3">{content}</div>;
+  // Solid backing so the list scrolling underneath never shows through.
+  return <div className="sticky top-[4.5rem] z-20 mb-3 rounded-xl bg-ink-950">{content}</div>;
 }
 
 /** The server's placement rule (lib/shared/queue-order.ts) applied to the rows on screen. */
