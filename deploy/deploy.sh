@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Redeploy the song panel on the VPS from origin/main.
-# Run as the deploy user: /var/www/sethdrums-panel/deploy/deploy.sh
+# Run as the sethdrums user: /var/www/sethdrums-panel/deploy/deploy.sh
 set -euo pipefail
 
 APP_DIR=/var/www/sethdrums-panel
