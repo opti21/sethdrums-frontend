@@ -31,14 +31,29 @@ sudo corepack enable && corepack prepare pnpm@latest --activate
 # Bun for the bot, as the tbi user
 sudo -iu tbi bash -c 'curl -fsSL https://bun.sh/install | bash'
 
-# Doppler CLI (https://docs.doppler.com/docs/install-cli)
+# Doppler CLI (https://docs.doppler.com/docs/install-cli), Debian 11+/Ubuntu 22.04+
+sudo apt-get update && sudo apt-get install -y apt-transport-https ca-certificates curl gnupg
+curl -sLf --retry 3 --tlsv1.2 --proto "=https" 'https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key' \
+  | sudo gpg --dearmor -o /usr/share/keyrings/doppler-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/doppler-archive-keyring.gpg] https://packages.doppler.com/public/cli/deb/debian any-version main" \
+  | sudo tee /etc/apt/sources.list.d/doppler-cli.list
+sudo apt-get update && sudo apt-get install -y doppler
 doppler --version
 
-# A read-only Doppler *service token* for project pepega-panel, config prd.
-# Create it in Doppler > pepega-panel > prd > Access > Service Tokens.
+# Sign in once as yourself (prints a link and code to approve in the browser;
+# pick the workplace that has pepega-panel).
+doppler login
+
+# Mint a read-only service token for pepega-panel/prd straight into the
+# env file the units and deploy scripts read. Nothing to copy by hand.
 sudo mkdir -p /etc/sethdrums
-echo 'DOPPLER_TOKEN=dp.st.prd.xxxxx' | sudo tee /etc/sethdrums/doppler.env
+echo "DOPPLER_TOKEN=$(doppler configs tokens create tbi-server --project pepega-panel --config prd --plain)" \
+  | sudo tee /etc/sethdrums/doppler.env >/dev/null
 sudo chown root:tbi /etc/sethdrums/doppler.env && sudo chmod 640 /etc/sethdrums/doppler.env
+
+# Check the tbi user can read the secrets with it, then drop your own login
+sudo -iu tbi bash -c 'set -a; . /etc/sethdrums/doppler.env; doppler secrets --only-names' | head
+doppler logout --yes
 
 # Let the tbi user restart only these two services
 echo 'tbi ALL=(root) NOPASSWD: /usr/bin/systemctl restart sethdrums-panel, /usr/bin/systemctl restart sethdrums-bot' \

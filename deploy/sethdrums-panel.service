@@ -16,7 +16,7 @@ EnvironmentFile=/etc/sethdrums/doppler.env
 Environment=NODE_ENV=production
 # `env` sets the port and address after Doppler's secrets, so a PORT secret
 # meant for Render can't move the app off the port Apache/cloudflared expect.
-ExecStart=/usr/bin/doppler run -- env PORT=3001 HOSTNAME=127.0.0.1 /usr/bin/node node_modules/next/dist/bin/next start -p 3001 -H 127.0.0.1
+ExecStart=doppler run -- env PORT=3001 HOSTNAME=127.0.0.1 /usr/bin/node node_modules/next/dist/bin/next start -p 3001 -H 127.0.0.1
 Restart=always
 RestartSec=5
 # The 0.5 CPU / 512 MB Render instance ran it at 200-300 MB.
