@@ -1,0 +1,25 @@
+# /etc/systemd/system/sethdrums-panel.service
+# The song panel (panel.sethdrums.tv) on the VPS.
+# Secrets come from Doppler (project pepega-panel, config prd) through the
+# service token in /etc/sethdrums/doppler.env. See deploy/README.md.
+[Unit]
+Description=SethDrums song panel (Next.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=deploy
+WorkingDirectory=/var/www/sethdrums-panel
+EnvironmentFile=/etc/sethdrums/doppler.env
+Environment=NODE_ENV=production
+# `env` sets the port and address after Doppler's secrets, so a PORT secret
+# meant for Render can't move the app off the port Apache/cloudflared expect.
+ExecStart=/usr/bin/doppler run -- env PORT=3001 HOSTNAME=127.0.0.1 /usr/bin/node node_modules/next/dist/bin/next start -p 3001 -H 127.0.0.1
+Restart=always
+RestartSec=5
+# The 0.5 CPU / 512 MB Render instance ran it at 200-300 MB.
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

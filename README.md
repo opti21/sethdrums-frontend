@@ -41,6 +41,11 @@ pnpm lint && pnpm typecheck
 
 Every call to Turso, Redis, YouTube, Twitch and Pusher has a timeout, so a stuck service shows up as an error in the logs instead of a request that never finishes.
 
+## Hosting
+
+Render (service pepega-panel) today. `deploy/` has the systemd unit, Apache vhost,
+deploy script and runbook for moving the panel and the bot to a VPS.
+
 ## Queue backend
 
 The suggestion list lives in Redis by default. `queue-worker/` holds a
