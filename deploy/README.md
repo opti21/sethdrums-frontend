@@ -14,22 +14,22 @@ no changes. Check that 3001 and 3002 are free first: `sudo ss -ltnp | grep -E ':
 
 ## 1. One-time server setup
 
-Both apps run as their own system user, `sethdrums`, so they're kept apart from
+Both apps run as their own system user, `tbi`, so they're kept apart from
 anything else on the box: they can't read other apps' files or secrets, and
 other apps can't read theirs.
 
 ```bash
 # Dedicated user, no password and no sudo
-sudo adduser --disabled-password --gecos "SethDrums apps" sethdrums
+sudo adduser --disabled-password --gecos "Client apps" tbi
 sudo mkdir -p /var/www/sethdrums-panel /var/www/sethdrums-bot
-sudo chown sethdrums:sethdrums /var/www/sethdrums-panel /var/www/sethdrums-bot
+sudo chown tbi:tbi /var/www/sethdrums-panel /var/www/sethdrums-bot
 
 # Node 22 + pnpm
 node -v                      # must be v22.x
 sudo corepack enable && corepack prepare pnpm@latest --activate
 
-# Bun for the bot, as the sethdrums user
-sudo -iu sethdrums bash -c 'curl -fsSL https://bun.sh/install | bash'
+# Bun for the bot, as the tbi user
+sudo -iu tbi bash -c 'curl -fsSL https://bun.sh/install | bash'
 
 # Doppler CLI (https://docs.doppler.com/docs/install-cli)
 doppler --version
@@ -38,18 +38,18 @@ doppler --version
 # Create it in Doppler > pepega-panel > prd > Access > Service Tokens.
 sudo mkdir -p /etc/sethdrums
 echo 'DOPPLER_TOKEN=dp.st.prd.xxxxx' | sudo tee /etc/sethdrums/doppler.env
-sudo chown root:sethdrums /etc/sethdrums/doppler.env && sudo chmod 640 /etc/sethdrums/doppler.env
+sudo chown root:tbi /etc/sethdrums/doppler.env && sudo chmod 640 /etc/sethdrums/doppler.env
 
-# Let the sethdrums user restart only these two services
-echo 'sethdrums ALL=(root) NOPASSWD: /usr/bin/systemctl restart sethdrums-panel, /usr/bin/systemctl restart sethdrums-bot' \
+# Let the tbi user restart only these two services
+echo 'tbi ALL=(root) NOPASSWD: /usr/bin/systemctl restart sethdrums-panel, /usr/bin/systemctl restart sethdrums-bot' \
   | sudo tee /etc/sudoers.d/sethdrums && sudo visudo -cf /etc/sudoers.d/sethdrums
 ```
 
-Clone both repos as the sethdrums user (it needs read access to the private
+Clone both repos as the tbi user (it needs read access to the private
 repos, e.g. a deploy key per repo):
 
 ```bash
-sudo -iu sethdrums
+sudo -iu tbi
 git clone git@github.com:opti21/sethdrums-frontend.git /var/www/sethdrums-panel
 git clone git@github.com:opti21/sethdrums-chat-bot.git  /var/www/sethdrums-bot
 ```
@@ -66,7 +66,7 @@ sudo systemctl enable sethdrums-panel sethdrums-bot   # enable, don't start the 
 ## 2. Build and start the panel (Render keeps serving)
 
 ```bash
-sudo -iu sethdrums /var/www/sethdrums-panel/deploy/deploy.sh
+sudo -iu tbi /var/www/sethdrums-panel/deploy/deploy.sh
 curl -I http://127.0.0.1:3001/
 ```
 
@@ -94,7 +94,7 @@ Wants=network-online.target
 
 [Service]
 EnvironmentFile=/etc/sethdrums/tunnel.env
-User=sethdrums
+User=tbi
 ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run
 Restart=always
 RestartSec=5
@@ -102,7 +102,7 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 UNIT
-echo 'TUNNEL_TOKEN=eyJ...' | sudo tee /etc/sethdrums/tunnel.env && sudo chown root:sethdrums /etc/sethdrums/tunnel.env && sudo chmod 640 /etc/sethdrums/tunnel.env
+echo 'TUNNEL_TOKEN=eyJ...' | sudo tee /etc/sethdrums/tunnel.env && sudo chown root:tbi /etc/sethdrums/tunnel.env && sudo chmod 640 /etc/sethdrums/tunnel.env
 sudo systemctl daemon-reload
 ```
 
@@ -134,8 +134,8 @@ you're ready to cut over.
 Render auto-deployed on every merge to main; here it's one command per app:
 
 ```bash
-sudo -iu sethdrums /var/www/sethdrums-panel/deploy/deploy.sh
-sudo -iu sethdrums /var/www/sethdrums-bot/deploy/deploy.sh
+sudo -iu tbi /var/www/sethdrums-panel/deploy/deploy.sh
+sudo -iu tbi /var/www/sethdrums-bot/deploy/deploy.sh
 ```
 
 Logs: `journalctl -u sethdrums-panel -f`, `journalctl -u sethdrums-bot -f`.

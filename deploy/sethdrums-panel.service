@@ -9,8 +9,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=sethdrums
-Group=sethdrums
+User=tbi
+Group=tbi
 WorkingDirectory=/var/www/sethdrums-panel
 EnvironmentFile=/etc/sethdrums/doppler.env
 Environment=NODE_ENV=production
