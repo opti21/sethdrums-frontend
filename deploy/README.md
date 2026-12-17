@@ -14,33 +14,57 @@ no changes. Check that 3001 and 3002 are free first: `sudo ss -ltnp | grep -E ':
 
 ## 1. One-time server setup
 
+Both apps run as their own system user, `tbi`, so they're kept apart from
+anything else on the box: they can't read other apps' files or secrets, and
+other apps can't read theirs.
+
 ```bash
+# Dedicated user, no password and no sudo
+sudo adduser --disabled-password --gecos "Client apps" tbi
+sudo mkdir -p /var/www/sethdrums-panel /var/www/sethdrums-bot
+sudo chown tbi:tbi /var/www/sethdrums-panel /var/www/sethdrums-bot
+
 # Node 22 + pnpm
 node -v                      # must be v22.x
 sudo corepack enable && corepack prepare pnpm@latest --activate
 
-# Bun for the bot, as the deploy user
-sudo -iu deploy bash -c 'curl -fsSL https://bun.sh/install | bash'
+# Bun for the bot, as the tbi user
+sudo -iu tbi bash -c 'curl -fsSL https://bun.sh/install | bash'
 
-# Doppler CLI (https://docs.doppler.com/docs/install-cli)
+# Doppler CLI (https://docs.doppler.com/docs/install-cli), Debian 11+/Ubuntu 22.04+
+sudo apt-get update && sudo apt-get install -y apt-transport-https ca-certificates curl gnupg
+curl -sLf --retry 3 --tlsv1.2 --proto "=https" 'https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key' \
+  | sudo gpg --dearmor -o /usr/share/keyrings/doppler-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/doppler-archive-keyring.gpg] https://packages.doppler.com/public/cli/deb/debian any-version main" \
+  | sudo tee /etc/apt/sources.list.d/doppler-cli.list
+sudo apt-get update && sudo apt-get install -y doppler
 doppler --version
 
-# A read-only Doppler *service token* for project pepega-panel, config prd.
-# Create it in Doppler > pepega-panel > prd > Access > Service Tokens.
-sudo mkdir -p /etc/sethdrums
-echo 'DOPPLER_TOKEN=dp.st.prd.xxxxx' | sudo tee /etc/sethdrums/doppler.env
-sudo chown root:deploy /etc/sethdrums/doppler.env && sudo chmod 640 /etc/sethdrums/doppler.env
+# Sign in once as yourself (prints a link and code to approve in the browser;
+# pick the workplace that has pepega-panel).
+doppler login
 
-# Let the deploy user restart only these two services
-echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart sethdrums-panel, /usr/bin/systemctl restart sethdrums-bot' \
+# Mint a read-only service token for pepega-panel/prd straight into the
+# env file the units and deploy scripts read. Nothing to copy by hand.
+sudo mkdir -p /etc/sethdrums
+echo "DOPPLER_TOKEN=$(doppler configs tokens create tbi-server --project pepega-panel --config prd --plain)" \
+  | sudo tee /etc/sethdrums/doppler.env >/dev/null
+sudo chown root:tbi /etc/sethdrums/doppler.env && sudo chmod 640 /etc/sethdrums/doppler.env
+
+# Check the tbi user can read the secrets with it, then drop your own login
+sudo -iu tbi bash -c 'set -a; . /etc/sethdrums/doppler.env; doppler secrets --only-names' | head
+doppler logout --yes
+
+# Let the tbi user restart only these two services
+echo 'tbi ALL=(root) NOPASSWD: /usr/bin/systemctl restart sethdrums-panel, /usr/bin/systemctl restart sethdrums-bot' \
   | sudo tee /etc/sudoers.d/sethdrums && sudo visudo -cf /etc/sudoers.d/sethdrums
 ```
 
-Clone both repos as the deploy user (it needs read access to the private
+Clone both repos as the tbi user (it needs read access to the private
 repos, e.g. a deploy key per repo):
 
 ```bash
-sudo -iu deploy
+sudo -iu tbi
 git clone git@github.com:opti21/sethdrums-frontend.git /var/www/sethdrums-panel
 git clone git@github.com:opti21/sethdrums-chat-bot.git  /var/www/sethdrums-bot
 ```
@@ -57,7 +81,7 @@ sudo systemctl enable sethdrums-panel sethdrums-bot   # enable, don't start the 
 ## 2. Build and start the panel (Render keeps serving)
 
 ```bash
-sudo -iu deploy /var/www/sethdrums-panel/deploy/deploy.sh
+sudo -iu tbi /var/www/sethdrums-panel/deploy/deploy.sh
 curl -I http://127.0.0.1:3001/
 ```
 
@@ -85,6 +109,7 @@ Wants=network-online.target
 
 [Service]
 EnvironmentFile=/etc/sethdrums/tunnel.env
+User=tbi
 ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run
 Restart=always
 RestartSec=5
@@ -92,7 +117,7 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 UNIT
-echo 'TUNNEL_TOKEN=eyJ...' | sudo tee /etc/sethdrums/tunnel.env && sudo chmod 600 /etc/sethdrums/tunnel.env
+echo 'TUNNEL_TOKEN=eyJ...' | sudo tee /etc/sethdrums/tunnel.env && sudo chown root:tbi /etc/sethdrums/tunnel.env && sudo chmod 640 /etc/sethdrums/tunnel.env
 sudo systemctl daemon-reload
 ```
 
@@ -124,8 +149,8 @@ you're ready to cut over.
 Render auto-deployed on every merge to main; here it's one command per app:
 
 ```bash
-sudo -iu deploy /var/www/sethdrums-panel/deploy/deploy.sh
-sudo -iu deploy /var/www/sethdrums-bot/deploy/deploy.sh
+sudo -iu tbi /var/www/sethdrums-panel/deploy/deploy.sh
+sudo -iu tbi /var/www/sethdrums-bot/deploy/deploy.sh
 ```
 
 Logs: `journalctl -u sethdrums-panel -f`, `journalctl -u sethdrums-bot -f`.
